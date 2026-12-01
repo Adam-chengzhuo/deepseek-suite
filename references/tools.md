@@ -49,8 +49,9 @@ Response:
 Notes:
 
 - `content` is the whole page text, so a `--need-content` result can be large.
-  Send it onwards or keep it in a file; if you need to line up several sources,
-  write the JSON to disk and `grep` it rather than re-searching.
+  Default to a plain snippet search and `fetch` only the pages you need; when
+  you do use `--need-content`, redirect the JSON to a file and `grep` it
+  instead of loading it into the conversation or re-searching.
 - `authority` and `rerank_score` are ranking hints from the server; higher is
   better. There is no local filtering or re-sorting.
 - `count` echoes how many results actually came back, not the requested number.

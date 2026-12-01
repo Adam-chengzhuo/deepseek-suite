@@ -23,8 +23,8 @@ search hits, page text, recognized text, transcript or audio file it gets back.
 
 | Need | Command | Read first |
 | --- | --- | --- |
-| Ranked links and snippets for a query | `search` | [tools](references/tools.md) |
-| The readable text of one page | `fetch` | [tools](references/tools.md) |
+| Ranked links and snippets for a query | `search` (snippets first, no `--need-content`) | [tools](references/tools.md) |
+| The readable text of one page | `fetch` (redirect to a file, then read selectively) | [tools](references/tools.md) |
 | Text out of a scanned PDF, Office file or image | `ocr` | [media](references/media.md) |
 | A transcript of an audio file | `asr` | [media](references/media.md) |
 | Speech from text, as an audio file | `tts` | [media](references/media.md) |
@@ -41,11 +41,20 @@ search hits, page text, recognized text, transcript or audio file it gets back.
    JSON object and nothing else; without it, stdout holds a short human
    rendering. Failures are always a single line on stderr. Parse stdout, quote
    stderr to the user.
-3. **Results come back whole.** Search content, page text, recognized text and
-   transcripts are never clipped by the script, and no local size or length
-   check runs before a request. If a result is large for your context, that is
-   your call: read it in pieces with `grep`/`head`, keep it in a file, or pass
-   the path along - do not add a `--max-chars` style hack.
+3. **Results come back whole - keeping your context small is your job.** The
+   script never clips anything and runs no size or length check; do not add a
+   `--max-chars` style hack. Instead follow this discipline on every call:
+   - **Snippets first.** Run `search` without `--need-content`, judge the hits
+     from titles and snippets, then `fetch` only the one or two pages you
+     actually need. Use `--need-content` only when you must compare many pages
+     in a single call, and treat its output as a file, not as reading material.
+   - **Big output goes to a file, always.** Redirect `fetch`, `ocr`, `asr` and
+     any `--need-content` search to a file (`... --json > out/page.json`), then
+     pull only what you need with `grep`/`head`/`jq`-style reads or a file tool.
+     Never paste a whole page or transcript into the conversation when a
+     targeted excerpt answers the question.
+   - **One good call beats three.** Decide what is missing before calling
+     again; do not re-fetch a page you already saved.
 4. **Exit codes are the contract:** `0` ok, `2` API or network error, `3`
    missing key, `64` bad usage (including a missing input file). Non-zero means
    nothing usable was printed to stdout.
