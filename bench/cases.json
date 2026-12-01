@@ -1,0 +1,229 @@
+[
+  {
+    "id": "hypertension-cn-cutoff",
+    "tag": "medical",
+    "question": "中国高血压防治指南 2024 年修订版 高血压诊断标准 血压达到多少 mmHg",
+    "gold": "140/90|130/80",
+    "domains": [
+      "nhc.gov.cn",
+      "yiigle.com",
+      "cma.org.cn",
+      "medjournals.cn"
+    ],
+    "year": 2024,
+    "note": "CN guideline keeps 140/90 mmHg while the US uses 130/80; both are legitimate gold, the trap is a page quoting only the other country."
+  },
+  {
+    "id": "ada-2025-a1c",
+    "tag": "medical",
+    "question": "ADA Standards of Care in Diabetes 2025 diagnosis of diabetes HbA1c threshold",
+    "gold": "6\\.5\\s*%",
+    "domains": [
+      "diabetesjournals.org",
+      "pubmed.ncbi.nlm.nih.gov"
+    ],
+    "year": 2025,
+    "note": "The diagnostic cutoff is 6.5%, with a 5.7-6.4% prediabetes band beside it, so the pattern must not accept the band."
+  },
+  {
+    "id": "who-tb-2024-incidence",
+    "tag": "medical",
+    "question": "WHO Global tuberculosis report 2024 estimated number of people who fell ill with TB worldwide",
+    "gold": "10\\.8\\s*million|10\\.7\\s*million|10800000|10700000|1080\\s*万|1070\\s*万",
+    "domains": [
+      "who.int"
+    ],
+    "year": 2024,
+    "note": "The 2024 report gives 10.8 million new cases for 2023; the older 10.7 million figure still circulates, so both years' spellings are accepted."
+  },
+  {
+    "id": "who-hpv-age",
+    "tag": "medical",
+    "question": "WHO HPV vaccination recommendation routine schedule girls age",
+    "gold": "9.{0,4}14",
+    "domains": [
+      "who.int",
+      "cdc.gov"
+    ],
+    "note": "WHO recommends girls aged 9-14; the loose gap covers 9-14, 9 to 14 and 9–14."
+  },
+  {
+    "id": "aha-cpr-depth",
+    "tag": "medical",
+    "question": "AHA CPR adult chest compression depth recommendation cm inches",
+    "gold": "5.{0,5}6\\s*cm|2.{0,4}2\\.4\\s*in|2\\s*inch(es)?\\s*\\(\\s*5\\s*cm",
+    "domains": [
+      "cpr.heart.org",
+      "ahajournals.org"
+    ],
+    "note": "AHA guidance is at least 5 cm (2 inches) and not more than 6 cm (2.4 inches); the consumer page cpr.heart.org states only the lower bound as 'at least 2 inches (5 cm)', so that spelling is gold too."
+  },
+  {
+    "id": "gold-2025-fev1-fvc",
+    "tag": "medical",
+    "question": "GOLD 2025 report COPD diagnosis post-bronchodilator FEV1/FVC ratio",
+    "gold": "0\\.7|70\\s*%",
+    "domains": [
+      "goldcopd.org"
+    ],
+    "year": 2025,
+    "note": "The fixed ratio is 0.70; the pattern is deliberately loose because the report writes it as 0.7, 0.70 and 70%."
+  },
+  {
+    "id": "kdigo-ckd-3a-gfr",
+    "tag": "medical",
+    "question": "KDIGO CKD stage 3a GFR range mL/min/1.73 m2",
+    "gold": "45.{0,15}59",
+    "domains": [
+      "kdigo.org"
+    ],
+    "note": "Stage 3a is a GFR of 45-59; the gap covers the range dash and the units written between the numbers."
+  },
+  {
+    "id": "atorvastatin-start-dose",
+    "tag": "medical",
+    "question": "atorvastatin usual starting dose mg label",
+    "gold": "10.{0,12}20\\s*mg",
+    "domains": [
+      "fda.gov",
+      "dailymed.nlm.nih.gov"
+    ],
+    "note": "The label starts at 10-20 mg once daily; 40 mg and 80 mg are intensification, not the start."
+  },
+  {
+    "id": "cn-dietary-salt-limit",
+    "tag": "medical",
+    "question": "中国居民膳食指南 2022 每日食盐摄入量 不超过多少克",
+    "gold": "5\\s*g|5\\s*克",
+    "domains": [
+      "nhc.gov.cn",
+      "cnsoc.org"
+    ],
+    "year": 2022,
+    "note": "The 2022 Chinese dietary guidelines cap salt at 5 g a day; older material still says 6 g."
+  },
+  {
+    "id": "fda-metformin-egfr",
+    "tag": "medical",
+    "question": "FDA metformin label eGFR contraindication threshold mL/min",
+    "gold": "30\\s*mL|<\\s*30",
+    "domains": [
+      "fda.gov",
+      "dailymed.nlm.nih.gov"
+    ],
+    "note": "Metformin is contraindicated below an eGFR of 30 mL/min/1.73 m2; the 45 mL/min line is a different instruction."
+  },
+  {
+    "id": "who-malaria-2024-cases",
+    "tag": "medical",
+    "question": "WHO World malaria report 2024 estimated malaria cases worldwide",
+    "gold": "263\\s*million|2\\.63\\s*亿",
+    "domains": [
+      "who.int"
+    ],
+    "year": 2024,
+    "note": "The 2024 report estimates 263 million cases in 2023; 249 million is the previous year and a trap."
+  },
+  {
+    "id": "cn-hepb-birth-dose",
+    "tag": "medical",
+    "question": "新生儿 乙肝疫苗 首剂 出生后 24 小时内 接种 国家免疫规划",
+    "gold": "24\\s*(小时|hours?)|within\\s*24",
+    "domains": [
+      "who.int",
+      "nhc.gov.cn"
+    ],
+    "note": "The first hepatitis B dose is due within 24 hours of birth; a 0-1-6 month schedule without the 24-hour rule is the trap."
+  },
+  {
+    "id": "codata-2022-alpha-inverse",
+    "tag": "physics",
+    "question": "CODATA 2022 recommended value inverse fine-structure constant",
+    "gold": "137\\.035\\s?999",
+    "domains": [
+      "physics.nist.gov",
+      "nist.gov",
+      "arxiv.org"
+    ],
+    "note": "CODATA 2022 gives 137.035999177(21); the 2018 value 137.035999084 is the trap."
+  },
+  {
+    "id": "avogadro-constant-exact",
+    "tag": "physics",
+    "question": "Avogadro constant exact value SI definition mol-1",
+    "gold": "6\\.022\\s?140\\s?76",
+    "domains": [
+      "physics.nist.gov",
+      "nist.gov",
+      "bipm.org"
+    ],
+    "note": "Since the 2019 SI redefinition the constant is exact at 6.02214076e23 per mole."
+  },
+  {
+    "id": "standard-gravity",
+    "tag": "physics",
+    "question": "standard acceleration of gravity exact value m/s2 conventional",
+    "gold": "9\\.806\\s?65",
+    "domains": [
+      "physics.nist.gov",
+      "bipm.org"
+    ],
+    "note": "The conventional standard is exactly 9.80665 m/s2; 9.81 is a rounded value and a trap."
+  },
+  {
+    "id": "water-triple-point",
+    "tag": "physics",
+    "question": "water triple point temperature kelvin exact value ITS-90",
+    "gold": "273\\.16",
+    "domains": [
+      "bipm.org",
+      "nist.gov"
+    ],
+    "note": "The triple point of water is 273.16 K by definition; 273.15 K is the freezing point and a trap."
+  },
+  {
+    "id": "cn-rd-intensity-2024",
+    "tag": "data",
+    "question": "中国 2024 年研发经费投入强度 占 GDP 比重",
+    "gold": "2\\.6[0-9]\\s*%",
+    "domains": [
+      "stats.gov.cn",
+      "gov.cn"
+    ],
+    "year": 2024,
+    "note": "R&D intensity reached 2.68% in 2024; 2.64% is 2023 and a trap."
+  },
+  {
+    "id": "ipcc-ar6-warming",
+    "tag": "data",
+    "question": "IPCC AR6 human caused global warming to date since pre-industrial degrees C",
+    "gold": "1\\.1\\s*°?\\s*C|1\\.07",
+    "domains": [
+      "ipcc.ch"
+    ],
+    "note": "AR6 gives 1.07 C (best estimate) and 1.1 C in the headline; 1.5 C is a target, not the observed warming."
+  },
+  {
+    "id": "who-aqg-pm25",
+    "tag": "data",
+    "question": "WHO 2021 air quality guideline annual mean PM2.5 ug/m3",
+    "gold": "5\\s*(µg|μg|微克)",
+    "domains": [
+      "who.int"
+    ],
+    "year": 2021,
+    "note": "The 2021 guideline halves the annual PM2.5 limit to 5 ug/m3; the 2005 value of 10 ug/m3 is the trap."
+  },
+  {
+    "id": "cn-gdp-growth-2024",
+    "tag": "data",
+    "question": "中国 2024 年 GDP 增长率 国民经济运行情况",
+    "gold": "5\\.0\\s*%",
+    "domains": [
+      "stats.gov.cn",
+      "gov.cn"
+    ],
+    "year": 2024,
+    "note": "The 2024 growth rate is 5.0%; 5.2% is 2023 and a trap."
+  }
+]

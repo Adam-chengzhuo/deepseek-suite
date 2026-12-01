@@ -184,3 +184,17 @@ rates are limited-time), `balance` free. Rates can change.
 ### License
 
 MIT, see [LICENSE](LICENSE).
+
+---
+
+## Bench (development only)
+
+`bench/` 是一个手动运行的检索保真度评测，只衡量四件事：前 N 条 `search` 命中里是否出现权威域名（`auth_top5`）、正确数值是否出现在命中摘要里（`snippet_recall`）、是否出现在实际抓取的页面正文里（`page_recall`）、以及 `fetch` 直接失败的比例（`fetch_error_rate`）。它只评价“有没有找到该找的那一页、数值有没有原样带出来”，**不判断医学或科学结论是否正确**；失败时抓取的页面缓存在 `./out/bench/<case>/`，可以自己打开核对。跑一次会用掉真实额度：20 个用例默认约 0.20 CNY（搜索与抓取每次成功请求各 0.005 CNY）。命令：
+
+```bash
+python3 bench/run.py                     # 只列出用例和预估花费，不发请求，退出码 0
+python3 bench/run.py --live --limit 3 --json
+python3 bench/run.py --live --report out/scorecard.md
+```
+
+`bench/` is a manual-run retrieval-fidelity bench: it scores whether an authoritative domain appears in the top N `search` hits (`auth_top5`), whether the gold value is present in the hit snippets (`snippet_recall`), whether it survives into the text of a fetched page (`page_recall`), and how often `fetch` fails outright (`fetch_error_rate`). It judges retrieval fidelity only - the right page found and the value carried through unaltered - and never whether the medical or scientific claim is correct; fetched pages are cached under `./out/bench/<case>/` so a human can check any failure by reading the file. A run spends real credit (about 0.20 CNY for the 20 cases, at 0.005 CNY per successful search and per successful fetch), and without `--live` the bench only lists the cases and the estimate without calling the API. Nothing here runs in CI; `bench/run.py --help` lists the filters (`--case`, `--tag`, `--limit`), `--top`, `--fetch-per-case`, `--json`, `--report` and `--out-dir`.
