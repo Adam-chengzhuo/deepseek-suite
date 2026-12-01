@@ -21,9 +21,16 @@ class ApiError(CliError):
 
     exit_code = EXIT_API
 
-    def __init__(self, message: str, status: int | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        status: int | None = None,
+        retry_after: float | None = None,
+    ) -> None:
         super().__init__(message)
         self.status = status
+        # Seconds the server asked us to wait, from a delta-seconds Retry-After.
+        self.retry_after = retry_after
 
 
 class UsageError(CliError):

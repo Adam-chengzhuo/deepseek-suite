@@ -149,8 +149,13 @@ def cmd_tts(args: argparse.Namespace) -> dict[str, Any]:
         raise ApiError(f"unexpected JSON body from the speech endpoint: {body[:200]!r}")
     name = f"tts-{time.strftime(STAMP)}.{args.format}"
     target = Path(args.output).expanduser() if args.output else output_dir(args) / name
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(body)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(body)
+    except OSError as exc:
+        # A disk or permission problem is an I/O failure: one line, exit code 2.
+        detail = " ".join(str(exc).split())
+        raise ApiError(f"cannot write audio to {target}: {detail}") from exc
     return {"path": str(target), "bytes": len(body), "format": args.format, "voice_id": args.voice}
 
 

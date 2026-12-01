@@ -18,8 +18,10 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import ds  # noqa: E402
+import ds_api  # noqa: E402
 import ds_http  # noqa: E402
 import ds_multipart  # noqa: E402
+import ds_render  # noqa: E402
 
 TOOL_COMMANDS = ("search", "fetch", "ocr", "asr", "tts", "balance")
 
@@ -256,6 +258,67 @@ def test_retry_then_success(monkeypatch, capsys):
     assert json.loads(out)["is_available"] is True
 
 
+def failing_urlopen(retry_after):
+    """A transport that answers every call with HTTP 429 and one header."""
+
+    def fake_urlopen(request, timeout=None):
+        headers = {} if retry_after is None else {"Retry-After": retry_after}
+        raise urllib.error.HTTPError(
+            request.full_url, 429, "Too Many Requests", headers, io.BytesIO(b"{}")
+        )
+
+    return fake_urlopen
+
+
+def test_retry_after_is_read_from_the_429_headers(monkeypatch):
+    monkeypatch.setattr(ds_http.urllib.request, "urlopen", failing_urlopen("3"))
+    with pytest.raises(ds_http.ApiError) as info:
+        ds_http.http_request("GET", "https://api.deepseek.com/user/balance", {}, None, 5)
+    assert (info.value.status, info.value.retry_after) == (429, 3.0)
+
+
+def test_http_date_retry_after_falls_back_to_backoff(monkeypatch):
+    monkeypatch.setattr(
+        ds_http.urllib.request, "urlopen", failing_urlopen("Wed, 21 Oct 2026 07:28:00 GMT")
+    )
+    with pytest.raises(ds_http.ApiError) as info:
+        ds_http.http_request("GET", "https://api.deepseek.com/user/balance", {}, None, 5)
+    assert info.value.retry_after is None
+
+
+def test_retry_after_is_honoured_on_429(monkeypatch, capsys):
+    slept: list[float] = []
+    monkeypatch.setattr(ds_http.time, "sleep", slept.append)
+    monkeypatch.setattr(ds_http.urllib.request, "urlopen", failing_urlopen("3"))
+    code = ds.main(["balance", "--json"])
+    captured = capsys.readouterr()
+
+    assert (code, captured.out) == (2, "")
+    assert captured.err == "error: HTTP 429: {}\n"  # the error line is unchanged
+    assert slept == [3.0, 3.0]
+
+
+def test_retry_after_is_capped_at_a_minute(monkeypatch, capsys):
+    slept: list[float] = []
+    monkeypatch.setattr(ds_http.time, "sleep", slept.append)
+    monkeypatch.setattr(ds_http.urllib.request, "urlopen", failing_urlopen("600"))
+    assert ds.main(["balance", "--json"]) == 2
+    capsys.readouterr()
+
+    assert slept == [ds_http.RETRY_MAX_WAIT, ds_http.RETRY_MAX_WAIT]
+    assert all(wait <= 60 for wait in slept)
+
+
+def test_no_retry_after_keeps_the_exponential_backoff(monkeypatch, capsys):
+    slept: list[float] = []
+    monkeypatch.setattr(ds_http.time, "sleep", slept.append)
+    monkeypatch.setattr(ds_http.urllib.request, "urlopen", failing_urlopen(None))
+    assert ds.main(["balance", "--json"]) == 2
+    capsys.readouterr()
+
+    assert slept == [1.0, 2.0]
+
+
 # ---------------------------------------------------------------- exit codes
 
 
@@ -324,6 +387,21 @@ def test_tts_writes_the_audio_bytes(monkeypatch, capsys, tmp_path):
     }
 
 
+def test_tts_write_failure_is_one_line_and_exit_2(monkeypatch, capsys, tmp_path):
+    def refuse(self, data):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(ds_api.Path, "write_bytes", refuse)
+    target = tmp_path / "voice.wav"
+    argv = ["tts", "hello there", "--output", str(target)]
+    code, out, err, _ = run(monkeypatch, capsys, argv, ({"content-type": "audio/wav"}, b"RIFF"))
+
+    assert (code, out) == (2, "")
+    assert err.count("\n") == 1
+    assert err.startswith(f"error: cannot write audio to {target}: ")
+    assert not target.exists()
+
+
 def test_balance_normalization(monkeypatch, capsys):
     body = {
         "is_available": True,
@@ -388,3 +466,45 @@ def test_search_keeps_full_content_and_sends_only_given_options(monkeypatch, cap
         "count": 3,
         "need_content": True,
     }
+
+
+def test_search_text_rendering_keeps_date_and_authority(monkeypatch, capsys):
+    body = {
+        "results": [
+            {
+                "title": "突破1600万辆！新能源汽车刷新纪录",
+                "url": "https://example.test/a",
+                "site_name": "上海证券报",
+                "date": "2026-01-14T08:30:00+08:00",
+                "authority": 4,
+                "snippet": "never printed in human mode",
+            },
+            {"title": "No signals", "url": "https://example.test/b", "date": None},
+        ]
+    }
+    argv = ["search", "question", "--count", "2"]
+    code, out, err, _ = run(monkeypatch, capsys, argv, ok_body(body))
+
+    assert (code, err) == (0, "")
+    assert out == (
+        "2 results for: question\n"
+        "1. [2026-01-14] 突破1600万辆！新能源汽车刷新纪录 - 上海证券报 (authority 4)\n"
+        "   https://example.test/a\n"
+        "2. [no date] No signals\n"
+        "   https://example.test/b\n"
+    )
+    assert "never printed" not in out
+
+
+def test_search_text_rendering_keeps_a_fractional_authority():
+    assert (
+        ds_render.render(
+            "search",
+            {
+                "query": "q",
+                "count": 1,
+                "results": [{"title": "T", "url": "u", "authority": 0.83}],
+            },
+        )
+        == "1 results for: q\n1. [no date] T (authority 0.83)\n   u"
+    )

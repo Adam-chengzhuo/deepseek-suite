@@ -21,6 +21,7 @@ from ds_multipart import encode_multipart
 DEFAULT_BASE_URL = "https://api.deepseek.com"
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 RETRY_ATTEMPTS, RETRY_BACKOFF = 2, 1.0
+RETRY_MAX_WAIT = 60.0
 
 
 def setup_stdio() -> None:
@@ -69,6 +70,23 @@ def describe_failure(status: int, body: bytes) -> str:
     )
 
 
+def lower_headers(headers: Any) -> dict[str, str]:
+    """Header mapping with lower-cased names, empty when the server sent none."""
+    return {str(k).lower(): v for k, v in (headers or {}).items()}
+
+
+def retry_after_seconds(headers: dict[str, str]) -> float | None:
+    """The delta-seconds form of Retry-After, or None when absent or unparseable.
+
+    The HTTP-date form is deliberately ignored: the caller falls back to the
+    exponential backoff instead.
+    """
+    try:
+        return max(float((headers.get("retry-after") or "").strip()), 0.0)
+    except ValueError:
+        return None
+
+
 def http_request(
     method: str, url: str, headers: dict[str, str], data: bytes | None, timeout: float
 ) -> tuple[dict[str, str], bytes]:
@@ -79,9 +97,12 @@ def http_request(
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return {k.lower(): v for k, v in response.headers.items()}, response.read()
+            return lower_headers(response.headers), response.read()
     except urllib.error.HTTPError as exc:
-        raise ApiError(describe_failure(exc.code, exc.read()), exc.code) from exc
+        failed = lower_headers(exc.headers)
+        raise ApiError(
+            describe_failure(exc.code, exc.read()), exc.code, retry_after_seconds(failed)
+        ) from exc
     except (urllib.error.URLError, OSError) as exc:
         raise ApiError(f"network error calling {url}: {exc}") from exc
 
@@ -119,7 +140,12 @@ def send(
         except ApiError as exc:
             if exc.status in retry and attempt < RETRY_ATTEMPTS:
                 attempt += 1
-                time.sleep(RETRY_BACKOFF * 2 ** (attempt - 1))
+                # The exponential backoff is the floor; a delta-seconds
+                # Retry-After raises the wait, capped at RETRY_MAX_WAIT.
+                wait = RETRY_BACKOFF * 2 ** (attempt - 1)
+                if exc.retry_after is not None:
+                    wait = max(wait, min(exc.retry_after, RETRY_MAX_WAIT))
+                time.sleep(wait)
                 continue
             raise
 

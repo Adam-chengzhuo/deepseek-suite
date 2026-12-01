@@ -31,6 +31,18 @@ search hits, page text, recognized text, transcript or audio file it gets back.
 | Whether the key still has credit | `balance` | [troubleshooting](references/troubleshooting.md) |
 | A call failed or printed exit 2/3/64 | - | [troubleshooting](references/troubleshooting.md) |
 
+## The canonical data-query run
+
+A current-facts question normally takes exactly these three commands, and rule 3
+below explains why each step stays small: judge cheap hits, save the one page you
+chose to a file, then pull only the excerpts you need out of that file.
+
+```bash
+python3 scripts/ds.py search "your question" --count 5            # judge hits
+python3 scripts/ds.py fetch https://chosen.example/page --json > out/page.json
+grep -o ".\{0,80\}keyword.\{0,80\}" out/page.json                 # pull excerpts
+```
+
 ## Rules
 
 1. **The key is read from `DEEPSEEK_API_KEY` only.** Never put a key on a

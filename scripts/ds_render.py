@@ -15,8 +15,29 @@ def numbered(items: list[str]) -> list[str]:
     return [f"{index}. {item}" for index, item in enumerate(items, 1)]
 
 
+def authority_label(value: Any) -> str:
+    """`(authority N)` for a ranking hint, or nothing when the server sent none."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return f"(authority {value})"
+
+
+def search_headline(item: dict[str, Any]) -> str:
+    """One hit: date, title, site and authority - the signals a data query needs."""
+    stamp = str(item.get("date") or "")[:10]
+    parts = [f"[{stamp}]" if stamp else "[no date]", item["title"]]
+    if item.get("site_name"):
+        parts.append(f"- {item['site_name']}")
+    label = authority_label(item.get("authority"))
+    if label:
+        parts.append(label)
+    return " ".join(parts)
+
+
 def render_search(result: dict[str, Any]) -> str:
-    hits = [f"{item['title']}\n   {item['url']}" for item in result["results"]]
+    hits = [f"{search_headline(item)}\n   {item['url']}" for item in result["results"]]
     return "\n".join([f"{result['count']} results for: {result['query']}", *numbered(hits)])
 
 
