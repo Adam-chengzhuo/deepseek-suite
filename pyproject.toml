@@ -1,0 +1,11 @@
+[tool.ruff]
+# Long help strings and table-like literals read better a little wider.
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
