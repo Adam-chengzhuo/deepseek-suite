@@ -21,12 +21,14 @@ import ds  # noqa: E402
 import ds_http  # noqa: E402
 import ds_multipart  # noqa: E402
 
+TOOL_COMMANDS = ("search", "fetch", "ocr", "asr", "tts", "balance")
+
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
     """A fixed key and no ambient overrides, for every test."""
     monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
-    for name in ("DEEPSEEK_BASE_URL", "DEEPSEEK_OUT_DIR", "DEEPSEEK_MODEL"):
+    for name in ("DEEPSEEK_BASE_URL", "DEEPSEEK_OUT_DIR"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -61,39 +63,45 @@ def run(monkeypatch, capsys, argv, *responses):
     return code, captured.out, captured.err, recorder
 
 
+# ---------------------------------------------------------------- interface
+
+
+def listed_commands(help_text: str) -> list[str]:
+    """Subcommand names, in order, from the positional table of `ds.py --help`."""
+    lines = help_text.split("positional arguments:", 1)[1].splitlines()
+    return [line.split()[0] for line in lines[1:] if line.startswith("    ") and line.strip()]
+
+
+def test_only_the_six_tool_commands(capsys):
+    with pytest.raises(SystemExit) as info:
+        ds.main(["--help"])
+    assert info.value.code == 0
+    assert listed_commands(capsys.readouterr().out) == list(TOOL_COMMANDS)
+
+
+def test_every_command_documents_itself(capsys):
+    for name in TOOL_COMMANDS:
+        with pytest.raises(SystemExit) as info:
+            ds.main([name, "--help"])
+        assert info.value.code == 0, name
+        assert f"usage: ds.py {name}" in capsys.readouterr().out
+
+
 # ---------------------------------------------------------------- transport
 
 
-def test_url_headers_and_chat_payload(monkeypatch, capsys):
-    body = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}]}
-    argv = ["chat", "hello", "--json", "--base-url", "https://example.test/"]
-    code, out, err, recorder = run(monkeypatch, capsys, argv, ok_body(body))
+def test_search_request_shape(monkeypatch, capsys):
+    argv = ["search", "hello", "--json", "--base-url", "https://example.test/"]
+    code, out, err, recorder = run(monkeypatch, capsys, argv, ok_body({"results": []}))
 
     assert (code, err) == (0, "")
-    assert json.loads(out)["answer"] == "hi"
+    assert json.loads(out)["query"] == "hello"
     call = recorder.calls[0]
-    assert (call["method"], call["url"]) == ("POST", "https://example.test/chat/completions")
+    assert (call["method"], call["url"]) == ("POST", "https://example.test/v1/tools/search")
+    assert call["timeout"] == 120
     assert call["headers"]["Authorization"] == "Bearer test-key"
     assert call["headers"]["Content-Type"] == "application/json"
-    payload = json.loads(call["data"])
-    assert payload["model"] == "deepseek-flash"
-    assert payload["thinking"] == {"type": "enabled"}
-    assert payload["reasoning_effort"] == "high"
-    assert payload["tools"] == [{"type": "deepseek_web_search"}, {"type": "deepseek_read_url"}]
-    assert payload["safety_check"] == {"level": "high"}
-    assert payload["messages"][0]["content"][-1] == {"type": "text", "text": "hello"}
-
-
-def test_thinking_off_drops_effort_and_tools_can_be_withheld(monkeypatch, capsys):
-    body = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}]}
-    argv = ["chat", "hello", "--no-thinking", "--no-web-search", "--safety", "none", "--json"]
-    _, _, _, recorder = run(monkeypatch, capsys, argv, ok_body(body))
-
-    payload = json.loads(recorder.calls[0]["data"])
-    assert payload["thinking"] == {"type": "disabled"}
-    assert "reasoning_effort" not in payload
-    assert "safety_check" not in payload
-    assert payload["tools"] == [{"type": "deepseek_read_url"}]
+    assert json.loads(call["data"]) == {"query": "hello", "count": 10, "need_content": False}
 
 
 def test_balance_get_sends_no_body(monkeypatch, capsys):
@@ -171,7 +179,7 @@ def test_the_api_key_is_never_printed(monkeypatch, capsys):
 def test_multipart_body_shape():
     body, content_type = ds_multipart.encode_multipart(
         [
-            {"name": "purpose", "value": "user_data"},
+            {"name": "purpose", "value": "text_recognition"},
             {"name": "file", "filename": "notes.txt", "type": "text/plain", "content": b"hello"},
         ]
     )
@@ -179,7 +187,8 @@ def test_multipart_body_shape():
     text = body.decode("utf-8")
     assert content_type.startswith("multipart/form-data; boundary=")
     assert text.startswith(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="purpose"\r\n\r\nuser_data\r\n'
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="purpose"\r\n\r\ntext_recognition\r\n'
     )
     assert (
         f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="notes.txt"' in text
@@ -189,16 +198,15 @@ def test_multipart_body_shape():
     assert body.count(f"--{boundary}".encode()) == 3  # two parts and the terminator
 
 
-def test_upload_picks_the_purpose_and_sends_the_file(monkeypatch, capsys, tmp_path):
+def test_ocr_sends_the_file_and_the_purpose(monkeypatch, capsys, tmp_path):
     source = tmp_path / "report.pdf"
     source.write_bytes(b"%PDF-1.4 fake")
-    argv = ["upload", str(source), "--json"]
-    _, out, _, recorder = run(
-        monkeypatch, capsys, argv, ok_body({"id": "file-1", "purpose": "text_recognition"})
-    )
+    argv = ["ocr", str(source), "--json"]
+    _, out, _, recorder = run(monkeypatch, capsys, argv, ok_body({"pages": []}))
 
     call = recorder.calls[0]
-    assert call["url"] == "https://api.deepseek.com/files"
+    assert call["url"] == "https://api.deepseek.com/v1/tools/ocr"
+    assert call["timeout"] == 300
     assert call["headers"]["Content-Type"].startswith("multipart/form-data; boundary=")
     assert b'name="purpose"\r\n\r\ntext_recognition\r\n' in call["data"]
     assert b'filename="report.pdf"' in call["data"]
@@ -210,13 +218,13 @@ def test_upload_picks_the_purpose_and_sends_the_file(monkeypatch, capsys, tmp_pa
 # ---------------------------------------------------------------- retries
 
 
-def test_chat_retries_only_rate_limits(monkeypatch, capsys):
+def test_tts_is_not_retried(monkeypatch, capsys):
     slept: list[float] = []
     monkeypatch.setattr(ds_http.time, "sleep", slept.append)
-    argv = ["chat", "hello", "--json"]
-    code, _, err, recorder = run(monkeypatch, capsys, argv, ds_http.ApiError("HTTP 500 boom", 500))
+    argv = ["tts", "hello", "--json"]
+    code, _, err, recorder = run(monkeypatch, capsys, argv, ds_http.ApiError("HTTP 503 busy", 503))
 
-    assert (code, err) == (2, "error: HTTP 500 boom\n")
+    assert (code, err) == (2, "error: HTTP 503 busy\n")
     assert (len(recorder.calls), slept) == (1, [])
 
 
@@ -293,14 +301,6 @@ def test_fetch_returns_the_whole_text(monkeypatch, capsys):
     assert json.loads(out)["text"] == content
 
 
-def test_chat_returns_the_whole_answer(monkeypatch, capsys):
-    answer = "y" * 50000
-    body = {"choices": [{"message": {"content": answer}, "finish_reason": "stop"}]}
-    _, out, _, _ = run(monkeypatch, capsys, ["chat", "long please", "--json"], ok_body(body))
-
-    assert json.loads(out)["answer"] == answer
-
-
 def test_tts_writes_the_audio_bytes(monkeypatch, capsys, tmp_path):
     target = tmp_path / "voice.wav"
     argv = ["tts", "hello there", "--json", "--output", str(target)]
@@ -353,45 +353,22 @@ def test_balance_normalization(monkeypatch, capsys):
     )
 
 
-def test_chat_normalizes_citations_tools_and_refusal(monkeypatch, capsys):
+def test_ocr_normalizes_pages_and_joined_text(monkeypatch, capsys, tmp_path):
     body = {
-        "choices": [
-            {
-                "finish_reason": "content_filter",
-                "message": {
-                    "content": "I cannot help with that.",
-                    "annotations": [
-                        {"url_citation": {"title": "Docs", "url": "https://example.test/doc"}}
-                    ],
-                    "server_tool_calls": [
-                        {
-                            "calls": [
-                                {
-                                    "kind": "web_search",
-                                    "action": "search",
-                                    "status": "success",
-                                    "sources": [
-                                        {"title": "Src", "url": "https://example.test/src"}
-                                    ],
-                                }
-                            ]
-                        }
-                    ],
-                },
-            }
-        ],
-        "usage": {"prompt_tokens": 11, "completion_tokens": 7},
+        "purpose": "rich_layout_recognition",
+        "pages": [{"index": 0, "text": "one"}, {"index": 1, "text": "two"}],
     }
-    _, out, _, _ = run(monkeypatch, capsys, ["chat", "question", "--json"], ok_body(body))
+    source = tmp_path / "scan.png"
+    source.write_bytes(b"fake-png")
+    argv = ["ocr", str(source), "--purpose", "rich_layout_recognition", "--json"]
+    code, out, _, recorder = run(monkeypatch, capsys, argv, ok_body(body))
 
+    assert code == 0
     result = json.loads(out)
-    assert result["answer"] == "I cannot help with that."
-    assert result["refused"] is True
-    assert result["citations"] == [{"title": "Docs", "url": "https://example.test/doc"}]
-    assert result["tool_calls"][0]["sources"] == [
-        {"title": "Src", "url": "https://example.test/src"}
-    ]
-    assert result["usage"]["prompt_tokens"] == 11
+    assert result["page_count"] == 2
+    assert result["text"] == "one\n\ntwo"
+    assert result["purpose"] == "rich_layout_recognition"
+    assert b'name="purpose"\r\n\r\nrich_layout_recognition\r\n' in recorder.calls[0]["data"]
 
 
 def test_search_keeps_full_content_and_sends_only_given_options(monkeypatch, capsys):

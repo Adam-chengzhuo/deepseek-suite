@@ -79,7 +79,7 @@ Response:
 Notes:
 
 - The body arrives as Markdown: headings, lists and links are preserved, which
-  is why it is a better input for `chat` than raw HTML.
+  makes it a better input for a reader than raw HTML.
 - The text is returned in full. A very long page means a very long JSON object,
   so pipe it to a file (`> page.json`) and read slices when you only need a part.
 - Pages that need a login, a cookie wall, or heavy JavaScript may come back
@@ -97,4 +97,4 @@ Notes:
 
 Rates are limited-time and set by DeepSeek; `balance` shows what is left. A wide
 search loop is the fastest way to burn a budget, so prefer one `search` with
-good operators plus one `chat` over ten `fetch` calls.
+good operators over ten `fetch` calls.

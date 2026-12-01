@@ -16,26 +16,23 @@ stdout when a command fails, so a JSON parser will never see half a document.
 
 | Status | Typical stderr line | Cause and fix |
 | --- | --- | --- |
-| 400 | `HTTP 400 invalid_request_error: ...` | malformed payload, e.g. a model that does not exist or an image the API cannot decode; the message names the field |
+| 400 | `HTTP 400 invalid_request_error: ...` | malformed payload or an input the service cannot parse; the message names the field |
 | 401 | `HTTP 401 authentication_error: ...` | key wrong, expired or revoked; the user must issue a new one |
 | 402 | `HTTP 402 insufficient_balance: ...` | no credit; `balance` confirms it, the user has to top up |
-| 404 | `HTTP 404 ...` | endpoint or `file_id` does not exist; re-run `upload` for a fresh id |
-| 413 | `HTTP 413 ...` | the upload exceeded a server-side limit; split the file |
+| 404 | `HTTP 404 ...` | the endpoint path does not exist; check `--base-url` |
+| 413 | `HTTP 413 ...` | the input exceeded a server-side limit; split the file |
 | 422 | `HTTP 422 ...` | an unprocessable input for that tool, e.g. audio in the wrong container |
-| 429 | `HTTP 429 rate_limit: ...` | already retried twice with backoff for idempotent commands; wait, then try once |
-| 5xx | `HTTP 503 ...` | server side; idempotent commands retried twice, `chat` did not, so re-running bills a fresh call |
+| 429 | `HTTP 429 rate_limit: ...` | already retried twice with backoff for every command except `tts`; wait, then try once |
+| 5xx | `HTTP 503 ...` | server side; already retried twice except for `tts`, so re-running bills a fresh call |
 
 A `network error calling <url>: ...` line means no HTTP response at all: DNS,
-TLS, proxy or offline. Retrying is safe for `search`, `fetch`, `ocr`, `asr`,
-`balance` and `upload`; for `chat` and `tts` decide first, because a retry after
-a timeout may bill twice.
+TLS, proxy or offline. Retrying is safe for `search`, `fetch`, `ocr`, `asr` and
+`balance`; for `tts` decide first, because a retry after a timeout may bill
+twice.
 
-Two more failure shapes worth knowing:
-
-- `error: <type>: <message>` with exit 2 - the API returned an error document
-  inside a 200 response. Same handling as the matching status.
-- `no choices in response: ...` - the chat endpoint answered without content;
-  usually a malformed request, so re-read the flags rather than retrying.
+One more failure shape worth knowing: `error: <type>: <message>` with exit 2
+means the API returned an error document inside a 200 response. Same handling as
+the matching status.
 
 ## Setting the key
 
@@ -63,24 +60,24 @@ python3 scripts/ds.py balance
 
 ## Big outputs
 
-The script never truncates. A long answer or a long page therefore produces a
-long JSON object, so redirect it and work on the file:
+The script never truncates. A long page or a long transcript therefore produces
+a long JSON object, so redirect it and work on the file:
 
 ```
 python3 scripts/ds.py fetch https://example.com/long-report > page.json
 grep -o '"(title|text)"' page.json      # or use jq / python -m json.tool
 ```
 
-`Chat`, `fetch`, `ocr` and `asr` all keep the text under a single field
-(`answer`, `text`, `text`, `text`), so `python3 -c "import json,sys;
-print(json.load(sys.stdin)['text'])"` is enough to get at it.
+`fetch`, `ocr` and `asr` all keep the text under a single `text` field, so
+`python3 -c "import json,sys; print(json.load(sys.stdin)['text'])"` is enough to
+get at it. `search --need-content` keeps page text per result under
+`results[].content`.
 
 ## Files and cleanup
 
 `tts` writes audio to `--out-dir`, else `$DEEPSEEK_OUT_DIR`, else `./out` beside
-the skill; uploaded files live on the server until `--expires-hours` expires them
-(default: never). Nothing else is written to disk, so cleaning up is deleting
-the audio files you no longer need.
+the skill. Nothing else is written to disk, so cleaning up is deleting the audio
+files you no longer need.
 
 ## Sanity checks
 

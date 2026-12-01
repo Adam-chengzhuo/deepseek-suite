@@ -1,30 +1,7 @@
-# media: upload, ocr, asr, tts
+# media: ocr, asr, tts
 
-Files in, text out, or text in, audio out. Everything here is multipart upload
-except `tts`, and every result is returned in full.
-
-## upload
-
-```
-python3 scripts/ds.py upload report.pdf --json
-python3 scripts/ds.py upload notes.md --purpose user_data --expires-hours 24 --json
-```
-
-Endpoint: `POST /files`, timeout 900 s, retries 429/5xx twice.
-
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `file` (positional) | required | local path |
-| `--purpose` | `auto` | `user_data`, `text_recognition`, `rich_layout_recognition` |
-| `--expires-hours` | never | `expires_after` window anchored at creation |
-
-`auto` resolves to `text_recognition` for `.pdf`, `.doc`, `.docx`, `.ppt`,
-`.pptx` (files the model cannot parse directly) and to `user_data` for
-everything else.
-
-Response (abridged): `{"file": "report.pdf", "purpose": "text_recognition", "id": "file-abc123", ...}`
-plus whatever else the API returns. The `id` is the `file_id` for
-`chat --file-id`; one upload can back many questions.
+Files in, text out, or text in, audio out. `ocr` and `asr` send a multipart
+body; `tts` answers with audio bytes. Every result comes back in full.
 
 ## ocr
 
@@ -60,7 +37,7 @@ Response:
 - With `rich_layout_recognition` the page text carries layout markers:
   `<|ref|>label<|/ref|><|det|>[[x1, y1, x2, y2]]<|/det|>`, coordinates
   normalized to 0-1000. Keep them if you are rebuilding a layout, strip them
-  before feeding the text to another model.
+  before passing the text on.
 - Pages that failed carry a non-`stop` `finish_reason`; re-run just those pages
   by splitting the source file rather than the whole document.
 
@@ -93,8 +70,8 @@ python3 scripts/ds.py tts "Deploy finished. Two warnings." --output notice.wav
 python3 scripts/ds.py tts "$(cat summary.md)" --voice tide --format pcm --json
 ```
 
-Endpoint: `POST /v1/tools/tts`, timeout 600 s, no retries (not idempotent for
-billing purposes). The response body is audio, not JSON.
+Endpoint: `POST /v1/tools/tts`, timeout 600 s, no retries (a repeat would write
+a second bill). The response body is audio, not JSON.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -120,7 +97,6 @@ raises it as such instead of writing a broken audio file.
 | `ocr` | CNY 1.5 per 1000 pages |
 | `asr` | CNY 0.39 per audio hour |
 | `tts` | CNY 1.5 per 10000 characters |
-| `upload` | no separate charge; `chat` bills the tokens it reads |
 
 Rates are limited-time and set by DeepSeek. Transcribing a two-hour interview is
 cheap; re-running it because the first transcript was not saved is not. Save the

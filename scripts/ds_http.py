@@ -98,8 +98,8 @@ def send(
 ) -> tuple[dict[str, str], bytes]:
     """Call the API with a JSON payload, multipart parts, or neither.
 
-    Retries only the statuses the caller marked idempotent: retrying `chat` on
-    5xx would bill the same tokens twice.
+    Retries only the statuses the caller marked idempotent: every command is a
+    stateless tool call except `tts`, which passes no retry set.
     """
     data: bytes | None = None
     content_type: str | None = None

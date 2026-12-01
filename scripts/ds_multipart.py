@@ -1,4 +1,4 @@
-"""Hand-rolled multipart/form-data encoding, so uploads need no dependencies."""
+"""Hand-rolled multipart/form-data encoding, so file sends need no dependencies."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ def encode_multipart(parts: list[dict[str, Any]]) -> tuple[bytes, str]:
     """Encode parts as a multipart/form-data body, returning (body, content type).
 
     A part is {"name": ...} plus either "value" (str or bytes), or
-    "filename" + "content" (bytes) + optional "type" for a file upload.
+    "filename" + "content" (bytes) + optional "type" for a file part.
     """
     boundary = "deepseek-suite-" + uuid.uuid4().hex
     chunks: list[bytes] = []

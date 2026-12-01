@@ -9,9 +9,6 @@ ds_render.
 from __future__ import annotations
 
 import argparse
-import base64
-import json
-import mimetypes
 import os
 import time
 from pathlib import Path
@@ -22,11 +19,7 @@ from ds_http import RETRY_STATUSES, api_json, as_json, send
 from ds_multipart import file_part
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_MODEL = "deepseek-flash"
 DEFAULT_SEARCH_COUNT = 10
-CHAT_RETRY = frozenset({429})
-UNPARSEABLE_DOC_SUFFIXES = {".pdf", ".doc", ".docx", ".ppt", ".pptx"}
-PURPOSES = ("auto", "user_data", "text_recognition", "rich_layout_recognition")
 OCR_PURPOSES = ("text_recognition", "rich_layout_recognition")
 SEARCH_FIELDS = (
     "title",
@@ -39,7 +32,6 @@ SEARCH_FIELDS = (
     "authority",
     "rerank_score",
 )
-TOOLS = ("deepseek_web_search", "deepseek_read_url")
 BALANCE_FIELDS = {
     "currency": "currency",
     "total": "total_balance",
@@ -50,8 +42,6 @@ STAMP = "%Y%m%d-%H%M%S"
 
 # Server timeouts in seconds; the connect timeout lives in ds_http.
 TIMEOUTS = {
-    "chat": 900,
-    "upload": 900,
     "asr": 600,
     "tts": 600,
     "ocr": 300,
@@ -78,105 +68,6 @@ def output_dir(args: argparse.Namespace) -> Path:
     """--out-dir, then DEEPSEEK_OUT_DIR, then ./out beside the skill."""
     raw = args.out_dir or os.environ.get("DEEPSEEK_OUT_DIR")
     return Path(raw).expanduser() if raw else SKILL_DIR / "out"
-
-
-def image_block(raw: str) -> dict[str, Any]:
-    """Inline a local image as a base64 data URL; the API validates type and size."""
-    path = existing_file(raw)
-    mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
-    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-    return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}
-
-
-def tools_for(args: argparse.Namespace) -> list[dict[str, str]]:
-    """Server-side tools offered to the model, honouring the opt-outs."""
-    disabled = (args.no_web_search, args.no_read_url)
-    return [{"type": name} for name, off in zip(TOOLS, disabled) if not off]
-
-
-def citation(source: dict[str, Any]) -> dict[str, Any]:
-    """Normalize a citation or source entry; annotations nest theirs."""
-    cited = source.get("url_citation") or source
-    return {"title": cited.get("title"), "url": cited.get("url")}
-
-
-def resolve_purpose(path: Path, requested: str) -> str:
-    """`auto` means text_recognition for PDF/Office files and user_data for the rest."""
-    if requested != "auto":
-        return requested
-    return "text_recognition" if path.suffix.lower() in UNPARSEABLE_DOC_SUFFIXES else "user_data"
-
-
-def expiry_parts(hours: int | None) -> list[dict[str, str]]:
-    """Optional file expiry fields; an absent value means the file never expires."""
-    if not hours:
-        return []
-    return [
-        {"name": "expires_after[anchor]", "value": "created_at"},
-        {"name": "expires_after[seconds]", "value": str(hours * 3600)},
-    ]
-
-
-def cmd_chat(args: argparse.Namespace) -> dict[str, Any]:
-    """Chat completion with thinking, web tools, images and uploaded files."""
-    blocks: list[dict[str, Any]] = [{"type": "file", "file_id": fid} for fid in args.file_id]
-    blocks += [image_block(raw) for raw in args.image]
-    blocks += [{"type": "image_url", "image_url": {"url": url}} for url in args.image_url]
-    blocks.append({"type": "text", "text": args.prompt})
-    messages: list[dict[str, Any]] = [{"role": "user", "content": blocks}]
-    if args.system:
-        messages.insert(0, {"role": "system", "content": args.system})
-
-    model = args.model or os.environ.get("DEEPSEEK_MODEL") or DEFAULT_MODEL
-    tools = tools_for(args)
-    payload = {
-        "model": model,
-        "messages": messages,
-        "stream": False,
-        "thinking": {"type": "disabled" if args.no_thinking else "enabled"},
-        **defined(
-            reasoning_effort=None if args.no_thinking else args.effort,
-            tools=tools or None,
-            safety_check=None if args.safety == "none" else {"level": args.safety},
-            max_tokens=args.max_tokens,
-        ),
-    }
-    body = api_json(
-        args,
-        "POST",
-        "/chat/completions",
-        timeout=TIMEOUTS["chat"],
-        payload=payload,
-        retry=CHAT_RETRY,
-    )
-    choices = body.get("choices") or []
-    if not choices:
-        raise ApiError("no choices in response: " + json.dumps(body, ensure_ascii=False)[:500])
-    choice, message = choices[0], (choices[0].get("message") or {})
-    result: dict[str, Any] = {
-        "model": model,
-        "finish_reason": choice.get("finish_reason"),
-        "refused": choice.get("finish_reason") == "content_filter",
-        "title": message.get("title"),
-        "answer": message.get("content") or "",
-        "citations": [citation(a) for a in message.get("annotations") or []],
-        "tool_calls": [
-            defined(
-                kind=call.get("kind"),
-                action=call.get("action"),
-                status=call.get("status"),
-                page=call.get("page"),
-                error=call.get("error"),
-                sources=[citation(s) for s in call.get("sources") or []],
-            )
-            for step in message.get("server_tool_calls") or []
-            for call in step.get("calls") or []
-        ],
-        "usage": body.get("usage"),
-    }
-    if args.reasoning:
-        result["reasoning"] = message.get("reasoning_content") or ""
-    return result
 
 
 def cmd_search(args: argparse.Namespace) -> dict[str, Any]:
@@ -211,21 +102,6 @@ def cmd_fetch(args: argparse.Namespace) -> dict[str, Any]:
         retry=RETRY_STATUSES,
     )
     return {"url": args.url, "title": body.get("title") or "", "text": body.get("content") or ""}
-
-
-def cmd_upload(args: argparse.Namespace) -> dict[str, Any]:
-    """Upload a file for later `chat --file-id` use."""
-    path = existing_file(args.file)
-    purpose = resolve_purpose(path, args.purpose)
-    parts: list[dict[str, Any]] = [
-        {"name": "purpose", "value": purpose},
-        *expiry_parts(args.expires_hours),
-    ]
-    parts.append(file_part(path))
-    body = api_json(
-        args, "POST", "/files", timeout=TIMEOUTS["upload"], parts=parts, retry=RETRY_STATUSES
-    )
-    return {"file": path.name, "purpose": purpose, **body}
 
 
 def cmd_ocr(args: argparse.Namespace) -> dict[str, Any]:

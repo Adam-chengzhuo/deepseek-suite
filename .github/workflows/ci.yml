@@ -34,6 +34,6 @@ jobs:
       - name: Help smoke test
         run: |
           python scripts/ds.py --help > /dev/null
-          for command in chat search fetch upload ocr asr tts balance; do
+          for command in search fetch ocr asr tts balance; do
             python scripts/ds.py "$command" --help > /dev/null
           done
