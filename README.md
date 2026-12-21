@@ -1,5 +1,8 @@
 # deepseek-suite
 
+[![CI](https://github.com/Adam-chengzhuo/deepseek-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/Adam-chengzhuo/deepseek-suite/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 [简体中文](#简体中文) · [English](#english)
 
 ## 简体中文
@@ -7,6 +10,21 @@
 一个 Agent Skill，把 DeepSeek 的非模型工具包成脚本，让能跑 shell 的 agent 直接调用：网页搜索、网页抓取、OCR、语音转写、语音合成、余额查询。只有一个 Python 脚本，标准库实现，零依赖，不用安装。
 
 这个 skill 只提供工具，不做推理：拿到搜索结果、网页正文、识别文本、转写或音频文件之后，怎么用由调用它的 agent 决定。
+
+### 安装
+
+把仓库放进你的 agent 的 skills 目录即可，不需要构建：
+
+```bash
+git clone git@github.com:Adam-chengzhuo/deepseek-suite.git \
+  ~/.claude/skills/deepseek-suite          # Claude Code；pi 对应 ~/.pi/agent/skills/deepseek-suite
+```
+
+也可以直接用脚本，不装成 skill：
+
+```bash
+git clone git@github.com:Adam-chengzhuo/deepseek-suite.git && cd deepseek-suite
+```
 
 ### 环境要求
 
@@ -70,6 +88,9 @@ scripts/ds_multipart.py  multipart/form-data 编码
 scripts/ds_render.py     人类可读渲染
 scripts/ds_errors.py     错误类型与退出码
 tests/test_ds.py         离线测试，不联网
+tests/test_bench.py      评测框架的离线测试
+bench/                   手动运行的检索保真度评测（不在 CI 里跑）
+.github/workflows/ci.yml lint + 格式 + 测试，Python 3.9 与 3.12
 ```
 
 ### 开发
@@ -99,6 +120,21 @@ script, standard library only, no install step.
 The skill ships tools only. Reasoning stays with the agent that calls it: what
 to do with the search hits, page text, recognized text, transcript or audio file
 is that agent's call.
+
+### Install
+
+Drop the repo into your agent's skills directory - there is nothing to build:
+
+```bash
+git clone git@github.com:Adam-chengzhuo/deepseek-suite.git \
+  ~/.claude/skills/deepseek-suite          # Claude Code; pi uses ~/.pi/agent/skills/deepseek-suite
+```
+
+Or just use the script without installing it as a skill:
+
+```bash
+git clone git@github.com:Adam-chengzhuo/deepseek-suite.git && cd deepseek-suite
+```
 
 ### Requirements
 
@@ -165,6 +201,9 @@ scripts/ds_multipart.py  multipart/form-data encoder
 scripts/ds_render.py     human-readable rendering
 scripts/ds_errors.py     error types and exit codes
 tests/test_ds.py         offline tests, no network
+tests/test_bench.py      offline tests for the bench harness
+bench/                   manual-run retrieval-fidelity bench (not run in CI)
+.github/workflows/ci.yml lint + format + tests on Python 3.9 and 3.12
 ```
 
 ### Development
