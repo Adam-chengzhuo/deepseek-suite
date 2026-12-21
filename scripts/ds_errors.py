@@ -3,6 +3,8 @@
 Exit codes: 0 ok, 2 API or network error, 3 missing API key, 64 bad usage.
 """
 
+from __future__ import annotations
+
 EXIT_OK, EXIT_API, EXIT_KEY, EXIT_USAGE = 0, 2, 3, 64
 
 
